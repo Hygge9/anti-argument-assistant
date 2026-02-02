@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>反驳我助手 V2 | Anti-Argument Assistant</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --text-color: #c9d1d9;
+            --accent-color: #58a6ff;
+            --border-color: #30363d;
+            --card-bg: #161b22;
+            --positive-color: #238636;
+            --negative-color: #f85149;
+            --score-bg: #af1c1c;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            padding: 40px 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            color: var(--accent-color);
+            margin-bottom: 10px;
+        }
+
+        .v2-badge {
+            background-color: var(--accent-color);
+            color: var(--bg-color);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            vertical-align: middle;
+            margin-left: 10px;
+        }
+
+        .input-section {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 30px;
+        }
+
+        textarea {
+            width: 100%;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-color);
+            padding: 12px;
+            box-sizing: border-box;
+            font-size: 1rem;
+            min-height: 80px;
+            margin-bottom: 15px;
+        }
+
+        button {
+            background-color: var(--positive-color);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 12px 20px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .result-grid {
+            display: none;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .card-title {
+            font-weight: bold;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+        }
+
+        .title-pos { color: var(--positive-color); }
+        .title-neg { color: var(--negative-color); }
+
+        .metrics-card {
+            grid-column: span 2;
+            margin-top: 20px;
+        }
+
+        .metrics-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .metric-item {
+            text-align: center;
+            background: var(--bg-color);
+            padding: 10px;
+            border-radius: 6px;
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--accent-color);
+        }
+
+        .total-score {
+            font-size: 2rem;
+            color: var(--score-bg);
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .content-text {
+            white-space: pre-wrap;
+            font-size: 0.95rem;
+        }
+
+        .raw-result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #21262d;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            color: #8b949e;
+            display: none;
+        }
+
+        #loading { display: none; text-align: center; margin: 20px 0; color: #8b949e; }
+        
+        .error-box {
+            display: none;
+            background: rgba(248, 81, 73, 0.1);
+            color: #f85149;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(248, 81, 73, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>反驳我助手<span class="v2-badge">V2 对抗模式</span></h1>
+            <p>识别那些聪明人是如何欺骗自己的</p>
+        </header>
+
+        <div id="global-error" class="error-box"></div>
+
+        <div class="input-section">
+            <textarea id="opinion" placeholder="输入你的观点 (例如：人工智能最终会取代人类的所有创造性工作)..."></textarea>
+            <textarea id="context" placeholder="背景补充 (例如：我是一名自由职业设计师，担心未来的行业前景)..."></textarea>
+            <button id="submit-btn">发起逻辑对抗</button>
+        </div>
+
+        <div id="loading">正在构建最强正方与反方... (这可能需要 10-30 秒)</div>
+
+        <div id="result-area" class="result-grid">
+            <div class="card" id="pos-card">
+                <div class="card-title title-pos">【正方自证】 (最强辩护)</div>
+                <div id="pos-content" class="content-text"></div>
+            </div>
+            <div class="card" id="neg-card">
+                <div class="card-title title-neg">【反方拆解】 (逻辑粉碎)</div>
+                <div id="neg-content" class="content-text"></div>
+            </div>
+            <div class="card metrics-card" id="metrics-card">
+                <div class="card-title">质量自评量表</div>
+                <div id="total-score-display" class="total-score"></div>
+                <div id="metrics-display" class="metrics-list"></div>
+            </div>
+            <div id="raw-result-box" class="raw-result">
+                <strong>原始输出 (调试用):</strong>
+                <div id="raw-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const submitBtn = document.getElementById('submit-btn');
+        const resultArea = document.getElementById('result-area');
+        const posContent = document.getElementById('pos-content');
+        const negContent = document.getElementById('neg-content');
+        const metricsDisplay = document.getElementById('metrics-display');
+        const totalScoreDisplay = document.getElementById('total-score-display');
+        const loading = document.getElementById('loading');
+        const globalError = document.getElementById('global-error');
+        const rawResultBox = document.getElementById('raw-result-box');
+        const rawContent = document.getElementById('raw-content');
+
+        submitBtn.addEventListener('click', async () => {
+            const opinion = document.getElementById('opinion').value.trim();
+            const context = document.getElementById('context').value.trim();
+
+            if (!opinion) { alert('请输入观点'); return; }
+
+            loading.style.display = 'block';
+            resultArea.style.display = 'none';
+            globalError.style.display = 'none';
+            rawResultBox.style.display = 'none';
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch('/api/rebuttal', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ opinion, context })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('网络请求失败: ' + response.status);
+                }
+
+                const data = await response.json();
+
+                // 检查是否解析成功
+                if (!data.selfJustification && !data.rebuttal) {
+                    globalError.textContent = '无法从 AI 响应中解析出对抗内容。';
+                    globalError.style.display = 'block';
+                    rawResultBox.style.display = 'block';
+                    rawContent.textContent = data.result;
+                    resultArea.style.display = 'block'; // 以块状显示 raw 框
+                } else {
+                    posContent.textContent = data.selfJustification || '(未生成正方自证)';
+                    negContent.textContent = data.rebuttal || '(未生成反方拆解)';
+                    
+                    totalScoreDisplay.textContent = '总分: ' + (data.totalScore || 0) + ' / 10';
+                    
+                    metricsDisplay.innerHTML = '';
+                    if (data.metrics) {
+                        for (const [name, value] of Object.entries(data.metrics)) {
+                            const item = document.createElement('div');
+                            item.className = 'metric-item';
+                            item.innerHTML = '<div class="metric-label">' + name + '</div><div class="metric-value">' + value + '</div>';
+                            metricsDisplay.appendChild(item);
+                        }
+                    }
+                    resultArea.style.display = 'grid';
+                }
+            } catch (err) {
+                globalError.textContent = '对抗失败: ' + err.message;
+                globalError.style.display = 'block';
+            } finally {
+                loading.style.display = 'none';
+                submitBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
